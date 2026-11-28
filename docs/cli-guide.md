@@ -1,7 +1,7 @@
 # ExoMind CLI 命令指南
 
 `exomind` 是 ExoMind 知识飞轮的跨平台命令行客户端,通过 REST 与服务器交互。
-替代 Windows 上不可用的 MCP 客户端;Mac/Linux 同样适用。
+让信息收集更容易:存档、检索、复习召回一条命令;macOS / Windows / Linux 同样适用。
 
 - 包名:`exomind`(npm)
 - 运行时:Node.js 18+

@@ -1,7 +1,7 @@
 {
   "name": "exomind",
   "version": "0.41.0",
-  "description": "ExoMind 跨平台命令行客户端 — 通过 REST 与 ExoMind 知识飞轮交互(ingest/query/search/review),替代 Windows 不可用的 MCP 客户端。",
+  "description": "ExoMind 知识飞轮跨平台 CLI — 让信息收集更容易:会话经验/文件目录一条命令存档(ingest),LLM 问答与全文检索(query/search),按复习计划召回(review);知识流闭环,让记忆指导未来决策。",
   "bin": {
     "exomind": "dist/cli.js",
     "emcli": "dist/cli.js"
