@@ -1,6 +1,6 @@
 # exomind-cli
 
-npm 包 `exomind`(TypeScript + commander + tsup),用户态 CLI,通过 REST 调 myExoMindManager(youhuale.cn)。独立仓库(remote: helloworldtang/exomind-cli)。
+npm 包 `exomind`(TypeScript + commander + tsup),用户态 CLI,通过 REST 调 myExoMindManager(exomind-api.ai-as.cn)。独立仓库(remote: helloworldtang/exomind-cli)。
 
 ## 发版铁则:改了代码必须 bump 版本 + push tag(否则 npm 不更新)
 

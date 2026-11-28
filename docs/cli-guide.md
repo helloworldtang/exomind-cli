@@ -12,7 +12,7 @@
 
 ```bash
 npm install -g exomind
-exomind login            # 粘贴 youhuale.cn/ui/account 的 API Key
+exomind login            # 粘贴 exomind-api.ai-as.cn/ui/account 的 API Key
 exomind install          # 装 skill + hook + MCP（默认全装，无 --with-hook 选项）
 ```
 
