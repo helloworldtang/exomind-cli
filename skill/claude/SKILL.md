@@ -17,6 +17,12 @@ description: "ExoMind knowledge base client. Load this skill FIRST (before readi
 | 关键词精确匹配 | `exomind search "关键词"`(BM25 全文) |
 | 实体详情 / 关联关系 | `exomind entity X` / `exomind relations X --depth 2` |
 
+## 渠道选择(宿主里有 `mcp__exomind__*` 工具时先看这节)
+
+- 日常单条读写**优先 MCP 工具**(12 个确定性工具:ingest/query/search/entity/relations/stats/review/review_mark/synthesize/topics/daily/gaps),CLI 兜底。
+- **以下操作 MCP 没有,任何平台都走 CLI**:目录/多文件导入(`--dir`,增量判重)、`login`/`install`/`doctor`、draft 写作系列、`handoff` 等。
+- MCP 不可用(宿主未配/故障)→ 全部走 CLI:两通道读写同一服务端,数据一致,三平台(macOS/Windows/Linux)行为一致。
+
 ## ⚠️ 用法铁律(必守)
 
 1. **目录 / 多个文件 → 一条 `exomind ingest --dir <路径>`**(增量,自动跳过已摄文件)。**绝不**逐文件调用 Skill 工具、**绝不**逐条 `exomind ingest --file`、**绝不**把多个文件 `cat`/合并成一条 ingest(丢失每篇结构、无法按文件判重、易超 5 万字限)。**用 `--dir` 时不要先 `Read` 文件**——CLI 自己读,预读纯浪费上下文。
