@@ -15,6 +15,7 @@ import { MCP_ORIGIN, runMcpServer } from './mcp';
 import { maybeNotifyUpdate } from './update-check';
 
 import ingest from './commands/ingest';
+import decision from './commands/decision';
 import query from './commands/query';
 import search from './commands/search';
 import entity from './commands/entity';
@@ -173,6 +174,21 @@ program
     3,
   )
   .action(run(ingest));
+
+// decision = 手动记决策的快捷入口(承诺本体切片②,2026-11-29):六字段组稿后走
+// ingest 管线,服务端抽取自动生成 decisions/ 决策页(含否决项与重审条件)。
+// 与 ingest 的分工:ingest 收一切知识;decision 只管「拍板」这一种,结构化选项
+// 让否决项/重审条件不靠用户措辞自律。
+program
+  .command('decision <title...>')
+  .description('记一条决策: 服务端自动生成决策页(含否决项与重审条件)')
+  .requiredOption('-d, --decision <text>', '结论+为什么(必需)')
+  .option('-c, --context <text>', '决策背景/问题')
+  .option('-a, --candidate <text>', '当时考虑过的候选(可重复)', collect, [])
+  .option('-r, --rejected <text>', '否决项+理由(可重复,如 "hf-mirror: 带宽仅1MB/s")', collect, [])
+  .option('-v, --revisit <text>', '重审条件(什么证据出现时该重审)')
+  .option('--tag <tag>', '附加标签(可重复;自动带「决策」)', collect, [])
+  .action(run(decision));
 
 // ── 补跑 / 补投 ──
 // backfill: 服务端降级任务(原文已入库、实体抽取未完成)的重抽;数据源=manifest 的
