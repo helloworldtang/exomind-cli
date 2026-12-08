@@ -1,6 +1,6 @@
 {
   "name": "exomind",
-  "version": "0.42.0",
+  "version": "0.42.1",
   "description": "ExoMind 知识飞轮跨平台 CLI — 让信息收集更容易:会话经验/文件目录一条命令存档(ingest),LLM 问答与全文检索(query/search),按复习计划召回(review);知识流闭环,让记忆指导未来决策。",
   "bin": {
     "exomind": "dist/cli.js",
