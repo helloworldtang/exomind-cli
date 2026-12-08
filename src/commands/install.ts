@@ -342,7 +342,8 @@ export default async function install(client: ApiClient, opts: InstallOpts): Pro
       backup(ccJson);
       const cc = (readJson(ccJson) ?? {}) as Record<string, unknown>;
       const ccMcp = (cc.mcpServers as Record<string, unknown>) ?? {};
-      ccMcp.exomind = { command: 'exomind', args: ['mcp'] };
+      // type 必带:宿主/第三方管理器按 type 识别传输方式,缺了会显示协议 undefined
+      ccMcp.exomind = { type: 'stdio', command: 'exomind', args: ['mcp'] };
       cc.mcpServers = ccMcp;
       fs.writeFileSync(ccJson, JSON.stringify(cc, null, 2) + '\n');
       configured.push('Claude Code (~/.claude.json)');

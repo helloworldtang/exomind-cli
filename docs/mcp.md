@@ -22,7 +22,7 @@ ExoMind 的能力由三层组成,各司其职:
 
 **Claude Code**(`~/.claude.json` 或项目 `.mcp.json`):
 ```json
-{ "mcpServers": { "exomind": { "command": "exomind", "args": ["mcp"] } } }
+{ "mcpServers": { "exomind": { "type": "stdio", "command": "exomind", "args": ["mcp"] } } }
 ```
 
 **OpenCode**(`opencode.json`):
