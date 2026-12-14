@@ -217,6 +217,15 @@ export async function verifyIngestRecent(
   return null;
 }
 
+/** fallback(无服务端 Retry-After)退避在 [base, 2×base) 均匀抖动。
+ *  雷群破解:12-01 线上实证,--dir 大批量多任务齐步走(同相位固定 5s 重试)
+ *  持续撞 nginx 严格漏桶,单日单客户端 1062 次 429(与 200 几乎五五开);
+ *  相位错开后首轮即散开,后续轮询不再同步撞墙。
+ *  服务端显式 Retry-After 是精确指示,不抖、原样遵守。 */
+export function jitteredFallbackWait(baseSec: number, rand: number = Math.random()): number {
+  return baseSec * (1 + rand);
+}
+
 /** 429 限流退避重试(Retry-After 秒级,上限 60s,默认 3 次)。
  *  与 retryTransient(502/503/504/网络)互补:限流是"稍等再来"不是瞬时故障。
  *  曾经 poll/query/search 撞 429 直接抛,--dir 轮询循环吞错后 2s 一轮
@@ -227,9 +236,10 @@ export async function retryWith429<T>(fn: () => Promise<T>, maxAttempts = 3): Pr
       return await fn();
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 429 || attempt >= maxAttempts) throw e;
-      const raw = Number(e.headers['retry-after'] ?? e.body?.retry_after ?? 5);
-      const wait = Math.min(Number.isFinite(raw) && raw > 0 ? raw : 5, 60);
-      process.stderr.write(dim(`  ⏸ 请求频率超限,${wait}s 后重试 (${attempt}/${maxAttempts})\n`));
+      const raw = Number(e.headers['retry-after'] ?? e.body?.retry_after ?? NaN);
+      const hasExplicit = Number.isFinite(raw) && raw > 0;
+      const wait = Math.min(hasExplicit ? raw : jitteredFallbackWait(5), 60);
+      process.stderr.write(dim(`  ⏸ 请求频率超限,${wait.toFixed(1)}s 后重试 (${attempt}/${maxAttempts})\n`));
       await sleep(wait * 1000);
     }
   }

@@ -263,6 +263,26 @@ describe('retryWith429(限流退避,风暴根治)', () => {
   });
 });
 
+describe('jitteredFallbackWait(雷群破解,2026-12-01 单日 1062 次 429 实证)', () => {
+  test('rand=0/1 取到边界,fallback 值域 [5,10) 均匀抖动', () => {
+    assert.equal(id.jitteredFallbackWait(5, 0), 5);
+    assert.equal(id.jitteredFallbackWait(5, 1), 10);
+    assert.equal(id.jitteredFallbackWait(5, 0.5), 7.5);
+    for (let i = 0; i < 50; i++) {
+      const w = id.jitteredFallbackWait(5);
+      assert.ok(w >= 5 && w < 10, `随机值 ${w} 应落在 [5,10)`);
+    }
+  });
+
+  test('显式 Retry-After 不走抖动分支(retryWith429 行为不变)', async () => {
+    let calls = 0;
+    const fake = { fn: async () => { if (++calls === 1) throw new ApiError(429, '限流', { 'retry-after': '2' }); return 1; } };
+    const r = await id.retryWith429(fake.fn);
+    assert.equal(r, 1);
+    assert.equal(calls, 2);
+  });
+});
+
 describe('超时回查(expectedTitles / verifyIngestRecent,2026-10-16 响应丢失事故)', () => {
   const origFetch = global.fetch;
   afterEach(() => {
