@@ -39,6 +39,7 @@ import backfill from './commands/backfill';
 import drain from './commands/drain';
 import handoff from './commands/handoff';
 import sessionCompile from './commands/session_compile';
+import project from './commands/project';
 import installCmd from './commands/install';
 import doctor from './commands/doctor';
 
@@ -173,6 +174,10 @@ program
     (v: string) => parseInt(v, 10) || 3,
     3,
   )
+  .option(
+    '--no-project',
+    '不带项目锚点信号(默认带上:服务端把本次知识挂到「当前项目」节点,可按项目看知识结构与时间线)',
+  )
   .action(run(ingest));
 
 // decision = 手动记决策的快捷入口(承诺本体切片②,2026-11-29):六字段组稿后走
@@ -214,6 +219,16 @@ program
     3,
   )
   .action(run(drain));
+
+// ── 项目锚点(coding agent 场景,2026-12-19)──
+// 每次 ingest 默认带上当前项目的身份(键 / 仓内 uid / 平台仓库 id / cwd),服务端把知识挂到
+// 「当前项目」节点。project 子命令:查看会带上什么信号;--init 在仓内创建 uid(改名搬家后
+// 仍认成同一项目的最强信号)。
+program
+  .command('project')
+  .description('查看当前项目的锚点信号;--init 在仓库根创建 .exomind/project.json 的 uid')
+  .option('--init', '创建项目 uid(幂等;建议提交进仓,改名、搬家后仍认成同一项目)')
+  .action(run(project));
 
 // ── 会话接力(P3)──
 // L2 消费入口(薄版):会话要点精炼归档,自动挂当前项目最近会话

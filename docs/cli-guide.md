@@ -46,6 +46,25 @@ exomind ingest --file ./notes.md -t "标题"
 | `--tag <tag>` | 标签(可重复) |
 | `--file <path>` | 从文件读取内容 |
 | `--fast` / `--no-wait` | 提交即回 job_id,不等回执(不需要结果时的 fire-and-forget) |
+| `--no-project` | 不带项目锚点信号(默认带上,见下) |
+
+#### 项目锚点(每次摄入挂到「当前项目」,2026-12-19)
+
+coding agent 场景里,每条摄入默认带上**当前项目的身份**,服务端把这次的知识挂到「当前项目」节点,之后可按项目维度看知识结构、按时间线看推进过程中的思考与决策。身份由四路信号凑成,服务端按 **uid > 平台仓库 id > 项目键 > 名字** 解析:
+
+| 信号 | 来源 | 什么时候有用 |
+|------|------|------|
+| 项目键 `project_key` | git remote 归一化(`host/owner/repo`)> 目录绝对路径 | 换文件夹、换 clone 不裂节点 |
+| 工作目录 `cwd` | 当前目录 | 服务端改名检测:同一目录换过键 → 自动连接新旧项目节点 |
+| 平台仓库 id `project_repo_id` | `github.com/<owner>/<repo>` 经 `gh api` 解析一次,缓存在 `~/.exomind/projects.json` | 仓库改名、转移后仍认成同一项目(需 gh 已登录;失败隔天再试) |
+| 仓内 uid `project_uid` | 仓库根 `.exomind/project.json`,由 `exomind project init` 创建 | 最强信号:改名、搬家、换托管平台后都不变 |
+
+```bash
+exomind project            # 看本次摄入会带上的四路信号(排查「为什么没挂到项目上」先看它)
+exomind project --init     # 在仓库根创建 .exomind/project.json(幂等;建议提交进仓,exomind 不自动 git add)
+```
+
+全部 best-effort:没装 gh、没建 uid 文件都只是少带一个信号,摄入照常。存的不是当前项目的东西(在项目目录里存一篇无关笔记)时加 `--no-project`。
 
 单条 ingest 默认是「异步提交 + CLI 内建轮询」:命令秒级提交后自己轮询到回执(实体/概念数、新建/更新页面、降级标志)才退出——调用方/AI 无需自己轮询。退出码语义:**0=成功拿到回执,1=失败(读错误信息),3=未完成**(任务已提交、后台仍在处理;**重跑同一条命令即续查**,client_key 幂等保证绝不重复入队)。回执出现 `⚠ 降级` 表示原文已存但实体抽取走了降级路径,稍后 `exomind backfill` 补齐。
 

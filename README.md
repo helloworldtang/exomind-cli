@@ -102,7 +102,8 @@ emcli install          # 装 skill + hook + MCP(各宿主),全部自动(幂等+�
 | 命令 | 说明 |
 |------|------|
 | `login` / `update` / `logout` / `me` | 登录(设备流)、替换 API Key、清除本地凭据、查看登录态——凭据生命周期闭环 |
-| `ingest` / `archive` | 导入/存档知识(文本 / stdin / `--file`;`--origin <tag>` 来源打标——hook 自动摄入服务端记 `hook-auto`,与用户显式存档区分,R24 候选区判据) |
+| `ingest` / `archive` | 导入/存档知识(文本 / stdin / `--file`;`--origin <tag>` 来源打标——hook 自动摄入服务端记 `hook-auto`,与用户显式存档区分,R24 候选区判据)。默认带上**当前项目的身份**(键 / 仓内 uid / 平台仓库 id / cwd),服务端把知识挂到「当前项目」节点,可按项目看知识结构与时间线;`--no-project` 关掉 |
+| `project` | 查看本次摄入会带上的项目锚点信号;`--init` 在仓库根创建 `.exomind/project.json` 的 uid(建议提交进仓:改名、搬家后仍认成同一项目) |
 | `decision` | 记一条决策: `-d "结论"` 必需,`-r "否决:理由"` / `-v 重审条件` 选填——服务端自动生成决策页(含否决项与重审条件,问「当初为什么没选 X」直接引用) |
 | `backfill` / `drain` | 补跑降级摄入(原文已入库、实体抽取待补)/ 补投本地队列(断网时未提交的摄入) |
 | `query` | LLM 问答 |

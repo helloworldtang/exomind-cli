@@ -10,6 +10,7 @@ import { invalidateKeywordCache } from './config';
 import { readFileText } from './io';
 import { spoolEntry } from './spool';
 import { output, green, red, dim } from './format';
+import { projectSignals } from './project_anchor';
 
 export interface DirOpts {
   tag?: string[];
@@ -279,6 +280,8 @@ export interface TrackOpts {
   /** 首轮轮询间隔(ms)与连续失败轮上限——测试注入用,生产走默认(5s,后续轮次按 nextRoundDelay 退避)。 */
   pollIntervalMs?: number;
   maxFailedRounds?: number;
+  /** --no-project:false = 不带项目锚点信号(ingest 命令的 opts 透传进来)。 */
+  project?: boolean;
 }
 
 /** 下一轮询轮间隔:prev × 2,封顶 30s(与单条轮询同一条曲线)。
@@ -320,12 +323,20 @@ export async function submitAndTrack(
 
   // 阶段 1:并发提交 /ingest/async,收 job_id
   const pending: PendingJob[] = [];
+  // 项目锚点信号(2026-12-19):整批同一项目,只解析一次(平台仓库 id 可能要调 gh),逐文件带上
+  const project = opts.project !== false ? projectSignals(process.cwd()) : undefined;
   await mapWithConcurrency(items, concurrency, async (f) => {
     try {
       const res = await ingestWithRetry(
         client,
         // client_key=内容哈希派生:drain 补投/重试同 key,吃服务端第一跳复用(b85e5cf)
-        { content: f.content, title: f.title, tags: f.tags ?? opts.tag, client_key: deriveClientKey(f.hash) },
+        {
+          content: f.content,
+          title: f.title,
+          tags: f.tags ?? opts.tag,
+          client_key: deriveClientKey(f.hash),
+          ...(project ?? {}),
+        },
         30000,
         '/ingest/async',
       );

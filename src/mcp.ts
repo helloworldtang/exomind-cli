@@ -11,6 +11,7 @@ import { ApiClient, opTimeout } from './api';
 import { ingestWithRetry, retryWith429 } from './ingest_dir';
 import { POLL_FIRST_MS, nextPollDelay } from './ingest_async';
 import { sha256, deriveClientKey } from './manifest';
+import { applyProjectSignals } from './project_anchor';
 
 const PROTOCOL_VERSION = '2024-11-05';
 
@@ -27,6 +28,14 @@ export const TOOLS = [
         content: { type: 'string', description: '要导入的文本内容' },
         title: { type: 'string', description: '标题(可选)' },
         tags: { type: 'array', items: { type: 'string' }, description: '标签(可选)' },
+        project_key: {
+          type: 'string',
+          description: '覆盖当前项目的身份键(可选;缺省取 MCP 服务所在目录的项目:git remote > 目录路径)',
+        },
+        no_project: {
+          type: 'boolean',
+          description: '不带项目锚点信号(可选;缺省带上——本次知识挂到「当前项目」节点,可按项目看知识结构与时间线)',
+        },
       },
       required: ['content'],
     },
@@ -175,6 +184,12 @@ async function mcpIngest(client: ApiClient, args: Record<string, unknown>): Prom
   if (Array.isArray(args.tags) && args.tags.length) payload.tags = args.tags;
   payload.client_key = deriveClientKey(sha256(content)); // 提交幂等:超时重发不二次入队
   payload.origin = MCP_ORIGIN; // 摄入来源打标:落 ingest_log.source（此前缺省与用户手存的同为 async，服务端无从区分）
+  // 项目锚点信号(2026-12-19):MCP 服务所在目录即当前项目,缺省带上;调用方可用 no_project 关掉、project_key 覆盖
+  if (args.no_project !== true) {
+    applyProjectSignals(payload);
+    const override = str(args.project_key);
+    if (override) payload.project_key = override;
+  }
 
   const submit = await ingestWithRetry(client, payload, opTimeout(30000), '/ingest/async');
   const jobId = submit.job_id;

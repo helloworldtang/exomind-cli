@@ -6,6 +6,7 @@ import { readStdin, readStdinForced, readFileText } from '../io';
 import { runDirIngestest, ingestWithRetry } from '../ingest_dir';
 import { submitAndWaitReceipt } from '../ingest_async';
 import { loadManifest, saveManifest, recordFile, acquireManifestLock, deriveClientKey, sha256 } from '../manifest';
+import { applyProjectSignals } from '../project_anchor';
 
 /** 解析 --dir 的目录路径。容忍两种写法:
  *  - `ingest --dir <目录>`(文档写法,commander 直接给 string)
@@ -36,6 +37,8 @@ export default async function ingest(
     concurrency?: number;
     origin?: string;
     session?: string;
+    /** --no-project(commander 否定式):false = 不带项目锚点信号;缺省带上当前项目的身份。 */
+    project?: boolean;
   },
   args: string[],
 ): Promise<void> {
@@ -73,6 +76,7 @@ export default async function ingest(
     if (opts.tag && opts.tag.length) fastBody.tags = opts.tag;
     if (opts.origin) fastBody.origin = opts.origin; // R24 前置:hook-auto 打标透传
     if (opts.session) fastBody.session_key = opts.session; // #1038 借鉴:挂会话时间线
+    if (opts.project !== false) applyProjectSignals(fastBody); // 项目锚点信号(2026-12-19):挂到「当前项目」节点
     fastBody.client_key = deriveClientKey(sha256(content)); // 提交幂等:超时重发不二次入队
     const result = await ingestWithRetry(client, fastBody, opTimeout(30000), '/ingest/async');
     if (fileAbs && fileRaw !== null) {
@@ -105,6 +109,7 @@ export default async function ingest(
   if (opts.tag && opts.tag.length) body.tags = opts.tag;
   if (opts.origin) body.origin = opts.origin; // R24 前置:hook-auto 打标透传
   if (opts.session) body.session_key = opts.session; // #1038 借鉴:挂会话时间线
+  if (opts.project !== false) applyProjectSignals(body); // 项目锚点信号(2026-12-19)
 
   hint('⏳ 摄入中: 已提交后台处理(LLM 抽取 1-3 分钟),CLI 正在等待回执…');
   body.client_key = deriveClientKey(sha256(content)); // 提交幂等:超时重发/重跑续查不二次入队
