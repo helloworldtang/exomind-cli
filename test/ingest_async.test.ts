@@ -76,7 +76,7 @@ describe('submitAndWaitReceipt', () => {
       (e: unknown) => {
         assert.ok(e instanceof m.IncompleteIngestError);
         assert.equal((e as m.IncompleteIngestError).jobId, 7);
-        assert.match((e as Error).message, /仍在后台处理|不可达/);
+        assert.match((e as Error).message, /仍在处理|仍在排队|不可达/);
         return true;
       },
     );

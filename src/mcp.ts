@@ -231,9 +231,18 @@ async function mcpIngest(client: ApiClient, args: Record<string, unknown>): Prom
       throw new Error(`摄入失败: ${s.error || '未知错误'} (job_id=${jobId})`);
     }
     if (Date.now() > deadline) {
+      // 超时消息写给**调用方的 agent**看（工具结果第一时间进它的上下文），要可直接执行：
+      // ① 说清「未失败」与卡在哪；② 让 agent 给用户带一句（解决信息流滚走没人看到的问题）；
+      // ③ 同内容重调 ingest 是幂等续查（client_key=内容哈希），不是重投。
+      const ahead = typeof s.queue_ahead === 'number' ? `前方约 ${s.queue_ahead} 个任务` : '前方有任务';
+      const where =
+        s.status === 'pending'
+          ? `仍在排队(${ahead};多为长文章的逐图转写,单篇可达 20 分钟)`
+          : '正在执行(长文章逐图转写,单篇可达 20 分钟)';
       throw new Error(
-        `轮询超时: job_id=${jobId} 仍在 ${s.status}。任务已提交服务器继续处理,` +
-          '稍后可重查 /ingest/status,勿盲目重投',
+        `任务未失败:${where}。` +
+          '请向用户转告一句(如「之前存的长文还在后台转写,这条已排队,稍后自动入库」),无需用户任何操作;' +
+          `不要重投同内容(幂等会返回同一任务);稍后用相同内容再调一次 ingest 即续查。job_id=${jobId}`,
       );
     }
     await sleep(pollMs);

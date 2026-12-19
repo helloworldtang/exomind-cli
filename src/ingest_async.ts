@@ -20,6 +20,7 @@
 import type { ApiClient } from './api';
 import { opTimeout } from './api';
 import { ingestWithRetry, retryWith429 } from './ingest_dir';
+import { dim } from './format';
 
 /** 首轮轮询间隔(生产默认):LLM 抽取 1-3min,10s 内几乎不可能 done,首轮即扑空。
  *  导出供 mcp.ts 复用(MCP ingest 轮询退避与 CLI 单条同源)。 */
@@ -72,6 +73,7 @@ export async function submitAndWaitReceipt(
   const deadline = Date.now() + budget;
   let delay = opts.pollIntervalMs ?? POLL_FIRST_MS;
   let failedRounds = 0;
+  let queuedNoticeShown = false;
   while (true) {
     let s: any;
     try {
@@ -91,10 +93,18 @@ export async function submitAndWaitReceipt(
     }
     if (s.status === 'done') return { ...s, job_id: jobId };
     if (s.status === 'failed') throw new Error(`处理失败: ${s.error || '未知错误'} (job_id=${jobId})`);
+    // 排队可见性(2026-12-19):pending 且带 queue_ahead 时提示一次,人不用猜「卡了还是排着」
+    if (s.status === 'pending' && typeof s.queue_ahead === 'number' && !queuedNoticeShown) {
+      queuedNoticeShown = true;
+      process.stderr.write(
+        dim(`  排队中: 前方约 ${s.queue_ahead} 个任务(长文章逐图转写单篇可达 20 分钟),未失败,继续等待…\n`),
+      );
+    }
     if (Date.now() >= deadline) {
+      const where = s.status === 'pending' ? '仍在排队' : '仍在处理';
       throw new IncompleteIngestError(
         jobId,
-        `等待回执超时(${Math.round(budget / 1000)}s),任务 job_id=${jobId} 已提交、仍在后台处理;重跑同命令可续查(幂等,不会重复入队)`,
+        `等待回执超时(${Math.round(budget / 1000)}s),任务 job_id=${jobId} 已提交、${where}、未失败;重跑同命令可续查(幂等,不会重复入队)`,
       );
     }
     await sleep(delay);
