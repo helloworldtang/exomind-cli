@@ -1,6 +1,6 @@
 import { describe, test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiClient, ApiError, isTransientError } from '../src/api';
+import { ApiClient, ApiError, describeErrorBody, isTransientError } from '../src/api';
 
 const origFetch = global.fetch;
 
@@ -31,6 +31,52 @@ describe('ApiClient', () => {
       () => c.get('/stats'),
       (e: unknown) => e instanceof ApiError && (e as ApiError).status === 401 && /无效/.test((e as ApiError).detail),
     );
+  });
+
+  test('422 detail 为 FastAPI 校验数组(pydantic value_error)时压成"字段: 人话",不再 [object Object]', async () => {
+    // 服务端 IngestRequest._check_size_limits 对超 3 万字符 raise ValueError → FastAPI 422,detail 是数组
+    mockFetch(() => ({
+      ok: false, status: 422, statusText: 'Unprocessable Entity',
+      text: async () => JSON.stringify({
+        detail: [{
+          type: 'value_error', loc: ['body', 'content'],
+          msg: 'Value error, 内容太长（32912 字符），单次最多 30000 字符——超长内容请拆成几次存入，每次都会被 AI 完整解析',
+          input: { content: 'x'.repeat(50) }, ctx: { error: {} },
+        }],
+      }),
+    }));
+    const c = new ApiClient({ base_url: 'https://x', api_key: 'k' });
+    const e = await c.post('/ingest', { content: 'x' }).catch((err: unknown) => err);
+    assert.ok(e instanceof ApiError && e.status === 422);
+    const msg = (e as ApiError).message;
+    assert.ok(!/\[object Object\]/.test(msg), `仍有 [object Object]: ${msg}`);
+    assert.ok(/内容太长.*拆成几次存入/.test(msg), `服务端提示没带出来: ${msg}`);
+    assert.ok(!/Value error/.test(msg), 'pydantic "Value error, " 前缀应剥掉');
+    assert.ok(/^HTTP 422: content: /.test(msg), `loc 应作字段前缀: ${msg}`);
+  });
+
+  test('describeErrorBody: 字符串直通;单错对象取 msg;数组多条去重"；"连接;都没有回落 message / JSON', () => {
+    assert.equal(describeErrorBody({ detail: '无效的 API Key' }), '无效的 API Key');
+    assert.equal(describeErrorBody({ detail: { msg: 'Value error, 标题太长（最多 200 字符）', loc: ['body', 'title'] } }), 'title: 标题太长（最多 200 字符）');
+    assert.equal(
+      describeErrorBody({ detail: [
+        { type: 'missing', loc: ['body', 'content'], msg: 'Field required' },
+        { type: 'missing', loc: ['body', 'content'], msg: 'Field required' },
+        { type: 'value_error', loc: ['body', 'tags'], msg: 'Value error, 标签最多 20 个' },
+      ] }),
+      'content: Field required；tags: 标签最多 20 个',
+    );
+    assert.equal(describeErrorBody({ message: 'oops' }), 'oops');
+    assert.equal(describeErrorBody({ detail: 42 }), '42');
+    assert.equal(describeErrorBody({ foo: 1 }), '{"foo":1}');
+    assert.equal(describeErrorBody(null), ''); // 字面量 null:交调用方回落原文,不抛
+  });
+
+  test('错误体是字面量 null 时保留原始文本,不变成空 detail', async () => {
+    mockFetch(() => ({ ok: false, status: 500, statusText: 'Internal Server Error', text: async () => 'null' }));
+    const c = new ApiClient({ base_url: 'https://x', api_key: 'k' });
+    const e = await c.get('/stats').catch((err: unknown) => err);
+    assert.ok(e instanceof ApiError && (e as ApiError).message === 'HTTP 500: null');
   });
 
   test('200 解析 JSON', async () => {

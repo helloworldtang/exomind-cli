@@ -31,6 +31,36 @@ export class ApiError extends Error {
   }
 }
 
+/** 把服务端错误体压成一句人话,作为 ApiError.detail。
+ *
+ * FastAPI 的 `detail` 有三形:字符串(HTTPException)、pydantic 单错对象 `{msg, loc}`
+ * (model_validator)、请求校验错误数组 `[{msg, loc, type}]`。后两形此前直接
+ * `String(detail)` 成 "[object Object]"——服务端"内容太长请拆分"的提示到不了用户,
+ * 排查只能靠翻服务端代码(2026-12-31 实锤)。
+ *
+ * 规则:数组逐项取 msg 去重后用"；"连接;对象取 msg 并剥掉 pydantic 的
+ * "Value error, " 前缀;loc 去掉 'body' 前缀后作"字段: 消息";都没有则回落
+ * `message` / 整个 JSON。 */
+export function describeErrorBody(body: any): string {
+  const one = (x: any): string | null => {
+    if (x == null) return null;
+    if (typeof x === 'string') return x;
+    if (Array.isArray(x)) {
+      const parts = [...new Set(x.map(one).filter((s): s is string => !!s))];
+      return parts.length ? parts.join('；') : null;
+    }
+    if (typeof x === 'object') {
+      if (typeof x.msg !== 'string') return null;
+      const msg = x.msg.replace(/^Value error,\s*/, '');
+      const loc = Array.isArray(x.loc) ? x.loc.filter((p: unknown) => typeof p === 'string' && p !== 'body') : [];
+      return loc.length ? `${loc.join('.')}: ${msg}` : msg;
+    }
+    return String(x);
+  };
+  if (!body || typeof body !== 'object') return String(body ?? '');
+  return one(body.detail) ?? (typeof body.message === 'string' ? body.message : null) ?? JSON.stringify(body);
+}
+
 /** 瞬时错误(502/503/504/网络故障,不含超时与 429):值得退避重试。
  *  429 不在此列——限流是"稍等再来",由调用方按 Retry-After 处理(retryWith429)。 */
 export function isTransientError(e: unknown): boolean {
@@ -146,7 +176,7 @@ export class ApiClient {
         let body: any = null;
         try {
           body = JSON.parse(text);
-          detail = body.detail || body.message || JSON.stringify(body);
+          detail = describeErrorBody(body) || text || res.statusText; // 字面量 null 等压不出东西时保留原文
         } catch {
           /* 保留原始文本 */
         }
